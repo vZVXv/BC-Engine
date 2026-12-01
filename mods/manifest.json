@@ -1,0 +1,10 @@
+{
+  "mods": [
+    "standard-camera-clean-menu.js",
+    "draw-route.js",
+    "pc-controls-widescreen.js",
+    "russian-translation.js",
+    "profile-leaderboards.js",
+    "example-golden-bobby.js"
+  ]
+}

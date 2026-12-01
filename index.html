@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bobby Carrot Collection — BC Engine v5.24 & Level Editor</title>
+  <style id="boot-critical-css">
+    [hidden] { display: none !important; }
+    html, body { margin: 0; padding: 0; height: 100%; background: #070b08; color: #dff3e3; }
+    body.booting .app-root { visibility: hidden; opacity: 0; }
+    .app-root { transition: opacity 0.28s ease; }
+
+    #boot-terminal {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(12px, 2.5vw, 36px);
+      background:
+        radial-gradient(circle at 50% 20%, #101f14 0%, #060a07 72%),
+        #060a07;
+      font-family: 'Cascadia Mono', 'Consolas', 'Fira Code', 'Courier New', monospace;
+      font-size: clamp(12px, min(0.82vw, 1.42vh), 24px);
+      color: #cfe9d4;
+      opacity: 1;
+      transition: opacity 0.34s ease;
+    }
+    #boot-terminal.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .bt-window {
+      width: min(62em, 96vw);
+      height: min(40em, 88vh);
+      display: flex;
+      flex-direction: column;
+      background: rgba(8, 13, 10, 0.96);
+      border: 1px solid #284631;
+      border-radius: 0.7em;
+      box-shadow:
+        0 1.4em 4em rgba(0, 0, 0, 0.82),
+        0 0 0 1px rgba(74, 222, 128, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      overflow: hidden;
+    }
+    .bt-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1em;
+      padding: 0.7em 1.1em;
+      background: linear-gradient(180deg, #111c14 0%, #0b130d 100%);
+      border-bottom: 1px solid #223829;
+      flex-shrink: 0;
+    }
+    .bt-title {
+      display: flex;
+      align-items: center;
+      gap: 0.65em;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #fb923c;
+      font-size: 0.96em;
+    }
+    .bt-dot-led {
+      width: 0.6em;
+      height: 0.6em;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 0.55em #4ade80;
+      animation: bt-blink 1.1s infinite ease-in-out;
+    }
+    .bt-dot-led.err { background: #ef4444; box-shadow: 0 0 0.55em #ef4444; }
+    @keyframes bt-blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .bt-meta {
+      font-size: 0.8em;
+      color: #7ea186;
+      white-space: nowrap;
+    }
+    .bt-banner {
+      padding: 0.75em 1.2em 0.55em;
+      color: #86efac;
+      font-size: 0.86em;
+      line-height: 1.45;
+      border-bottom: 1px dashed #1f3325;
+      flex-shrink: 0;
+    }
+    .bt-banner .bt-dim { color: #6e8f77; }
+    .bt-log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.65em 1.2em;
+      display: flex;
+      flex-direction: column;
+      gap: 0.22em;
+      font-size: 0.86em;
+      line-height: 1.38;
+      scrollbar-width: thin;
+      scrollbar-color: #2d4b36 #080d0a;
+    }
+    .bt-log::-webkit-scrollbar { width: 0.45em; }
+    .bt-log::-webkit-scrollbar-track { background: #080d0a; }
+    .bt-log::-webkit-scrollbar-thumb { background: #2d4b36; border-radius: 999px; }
+    .bt-line {
+      display: flex;
+      align-items: baseline;
+      gap: 0.45em;
+      white-space: nowrap;
+    }
+    .bt-tag {
+      color: #38bdf8;
+      font-weight: 700;
+      flex-shrink: 0;
+      min-width: 3.7em;
+    }
+    .bt-tag.t-css { color: #c084fc; }
+    .bt-tag.t-mod { color: #facc15; }
+    .bt-tag.t-eng { color: #fb923c; }
+    .bt-tag.t-img { color: #34d399; }
+    .bt-tag.t-sys { color: #60a5fa; }
+    .bt-name {
+      color: #e4f3e7;
+      flex-shrink: 0;
+      max-width: 58%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bt-dots {
+      flex: 1;
+      min-width: 1.5em;
+      overflow: hidden;
+      color: #35543e;
+      letter-spacing: 0.08em;
+      user-select: none;
+    }
+    .bt-status {
+      font-weight: 800;
+      flex-shrink: 0;
+      min-width: 3.6em;
+      text-align: right;
+    }
+    .bt-status.wait  { color: #facc15; }
+    .bt-status.retry { color: #fb923c; }
+    .bt-status.ok    { color: #4ade80; }
+    .bt-status.skip  { color: #6e8b76; font-weight: 600; }
+    .bt-status.fail  { color: #f87171; }
+    .bt-extra {
+      color: #6f8f77;
+      font-size: 0.88em;
+      flex-shrink: 0;
+      min-width: 5.8em;
+      text-align: right;
+    }
+    .bt-done-msg {
+      margin-top: 0.55em;
+      padding-top: 0.5em;
+      border-top: 1px dashed #24402c;
+      color: #4ade80;
+      font-weight: 700;
+    }
+    .bt-done-msg.err { color: #f87171; }
+    .bt-footer {
+      display: flex;
+      align-items: center;
+      gap: 0.9em;
+      padding: 0.65em 1.2em;
+      background: #0a120d;
+      border-top: 1px solid #223829;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .bt-bar-wrap {
+      flex: 1;
+      min-width: 10em;
+      height: 0.62em;
+      background: #132117;
+      border: 1px solid #25402d;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bt-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #f97316, #4ade80);
+      transition: width 0.14s ease;
+    }
+    .bt-stats {
+      font-size: 0.82em;
+      color: #9dc2a6;
+      white-space: nowrap;
+    }
+    .bt-actions {
+      display: flex;
+      gap: 0.5em;
+    }
+    .bt-btn {
+      font-family: inherit;
+      font-size: 0.82em;
+      font-weight: 700;
+      padding: 0.35em 0.85em;
+      border-radius: 0.4em;
+      border: 1px solid #f97316;
+      background: #2b1809;
+      color: #fed7aa;
+      cursor: pointer;
+    }
+    .bt-btn:hover { background: #f97316; color: #160a00; }
+    .bt-btn.sec { border-color: #355840; background: #122017; color: #cfe9d4; }
+    .bt-btn.sec:hover { border-color: #4ade80; background: #1c3323; color: #ffffff; }
+  </style>
+</head>
+<body class="booting">
+  <!-- BC ENGINE BOOT TERMINAL (verifies & preloads every file before launch) -->
+  <div id="boot-terminal" role="status" aria-live="polite">
+    <div class="bt-window">
+      <div class="bt-header">
+        <div class="bt-title">
+          <span id="bt-led" class="bt-dot-led"></span>
+          <span>BC ENGINE v5.24 · ZVX EDITION // BOOT TERMINAL</span>
+        </div>
+        <div id="bt-net-info" class="bt-meta">Проверка файлов...</div>
+      </div>
+      <div class="bt-banner">
+        <div>BC ENGINE v5.24 PRE-FLIGHT ASSET VERIFIER &amp; LOADER</div>
+        <div class="bt-dim">Загрузка и проверка стилей, ядра, 5 движков, модов и графики перед запуском...</div>
+      </div>
+      <div id="boot-log" class="bt-log"></div>
+      <div class="bt-footer">
+        <div class="bt-bar-wrap"><div id="boot-prog-fill" class="bt-bar-fill"></div></div>
+        <div id="boot-stats" class="bt-stats">0% · 0 / 0</div>
+        <div id="boot-actions" class="bt-actions" hidden>
+          <button id="bt-retry-btn" class="bt-btn">↻ Повторить</button>
+          <button id="bt-skip-btn" class="bt-btn sec">Продолжить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="app-root">
+    <!-- Top Compact Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon">🥕</span>
+        <div>
+          <div class="brand-title">BOBBY CARROT · COLLECTION</div>
+          <div class="brand-sub">BC Engine v5.24 · JAR Key · Mods · JSON Editor</div>
+        </div>
+      </div>
+      <nav class="top-nav">
+        <button id="btn-nav-hub" class="nav-btn active">🎮 Коллекция</button>
+        <button id="btn-open-editor" class="nav-btn">🧱 Редактор</button>
+        <button id="btn-open-json" class="nav-btn">📂 Свои JSON</button>
+        <button id="btn-open-mods" class="nav-btn accent">🧩 Моды (<span id="mods-count-badge">0</span>)</button>
+      </nav>
+    </header>
+
+    <!-- VIEW 1: SERIES COVER HUB (5 sleek rectangular poster cards) -->
+    <main id="view-hub" class="view-hub">
+      <section class="hub-banner">
+        <div id="hub-status" class="hub-status">Инициализация хранилища лицензионных .jar-ключей...</div>
+      </section>
+
+      <section id="games-grid" class="games-grid"></section>
+    </main>
+
+    <!-- VIEW 2: GAME PLAY STAGE (hidden until a game launches) -->
+    <main id="view-play" class="view-play" hidden>
+      <div class="play-toolbar">
+        <div class="play-left">
+          <button id="btn-play-back" class="btn small">← Назад</button>
+          <strong id="play-title">Bobby Carrot</strong>
+          <span id="play-key-badge" class="badge-key">🔑</span>
+        </div>
+        <div class="play-controls">
+          <select id="play-res" class="ctrl-sel" title="Режим экрана и разрешение (клавиша V)">
+            <option value="auto-wide" selected>🖥 Весь экран 16:9 (Авто)</option>
+            <option value="fit-level">🗺 Всё поле уровня (Fit)</option>
+            <option value="640x360">640×360 (16:9 Крупно)</option>
+            <option value="800x450">800×450 (16:9 Оптимально)</option>
+            <option value="960x540">960×540 (16:9 Широко)</option>
+            <option value="1280x720">1280×720 (720p Обзор)</option>
+            <option value="512x512">512×512 (Квадрат HD)</option>
+            <option value="384x384">384×384 (Квадрат Ч.4)</option>
+            <option value="256x256">256×256 (Квадрат Ч.1–2)</option>
+            <option value="240x320">240×320 (Классика J2ME)</option>
+          </select>
+          <select id="play-zoom" class="ctrl-sel" title="Масштаб пикселей (+/- или Колесо мыши)">
+            <option value="auto" selected>🔍 Зум: Авто</option>
+            <option value="1.5">🔍 1.5×</option>
+            <option value="2">🔍 2×</option>
+            <option value="2.5">🔍 2.5×</option>
+            <option value="3">🔍 3×</option>
+            <option value="4">🔍 4×</option>
+            <option value="5">🔍 5×</option>
+            <option value="6">🔍 6×</option>
+          </select>
+          <select id="play-speed" class="ctrl-sel" title="Скорость игры">
+            <option value="1" selected>1×</option>
+            <option value="1.5">1.5×</option>
+            <option value="2">2×</option>
+          </select>
+          <button id="btn-play-restart" class="btn small" title="Рестарт уровня (R)">↻ Рестарт (R)</button>
+          <button id="btn-play-mute" class="btn small icon-only" title="Звук">🔊</button>
+          <input id="play-vol" type="range" min="0" max="1" step="0.05" value="0.7" class="vol-slider">
+          <button id="btn-play-fs" class="btn small icon-only" title="Полный экран">⛶</button>
+        </div>
+      </div>
+
+      <div id="play-custom-banner" class="custom-banner" hidden></div>
+
+      <div id="play-stage-wrap" class="play-stage-wrap">
+        <div class="game-bezel">
+          <div id="canvas-host" class="canvas-host">
+            <canvas id="game-canvas" width="800" height="450"></canvas>
+            <div id="stage-toast" class="stage-toast" hidden></div>
+            <div id="replay-bar" class="replay-bar" hidden>
+              <span id="replay-title" class="replay-title">🎬 Повтор</span>
+              <div class="replay-prog"><div id="replay-prog-fill" class="replay-prog-fill"></div></div>
+              <span id="replay-time" class="replay-time">0%</span>
+              <div class="replay-btns">
+                <button id="btn-replay-pause" class="btn tiny" title="Пауза / Продолжить (Space)">⏸</button>
+                <button class="btn tiny active" data-replay-speed="1">1×</button>
+                <button class="btn tiny" data-replay-speed="2">2×</button>
+                <button class="btn tiny" data-replay-speed="4">4×</button>
+                <button id="btn-replay-restart" class="btn tiny" title="Сначала (R)">↻</button>
+                <button id="btn-replay-exit" class="btn tiny danger" title="Выйти из повтора (Esc)">✕ Выйти</button>
+              </div>
+            </div>
+          </div>
+          <div class="softkey-bar">
+            <button id="btn-soft-left" class="soft-btn">Menu (Q)</button>
+            <span class="soft-hint">Зажми ЛКМ: Рисовать маршрут · Клик ЛКМ: Идти · ПКМ: Отмена / Камера · WASD / Стрелки · Esc: Меню · R: Рестарт · F: Fullscreen · V: Экран · Колесо: Зум</span>
+            <button id="btn-soft-right" class="soft-btn">—</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- VIEW 3: FULL-SCREEN STUDIO LEVEL EDITOR -->
+    <main id="view-editor" class="view-editor" hidden>
+      <div class="ed-studio-bar">
+        <div class="ed-bar-left">
+          <button id="btn-editor-close" class="btn small">← В коллекцию</button>
+          <input id="ed-title" type="text" value="My Carrot Garden" placeholder="Название уровня" class="ed-input">
+          <input id="ed-author" type="text" value="Player" placeholder="Автор" class="ed-input short">
+          <select id="ed-game" class="ctrl-sel" title="Движок правил уровня">
+            <option value="b1" selected>Ч.1: Bobby Carrot</option>
+            <option value="b2">Ч.2: Winterland</option>
+            <option value="b3">Ч.3: Evolution</option>
+            <option value="b4">Ч.4: Flower Power</option>
+            <option value="b5">Ч.5: Forever / DLC</option>
+          </select>
+          <select id="ed-mode" class="ctrl-sel">
+            <option value="carrot" selected>🥕 Морковки</option>
+            <option value="egg">🥚 Яйца</option>
+          </select>
+          <select id="ed-size" class="ctrl-sel" title="Размер карты">
+            <option value="12x12">12×12</option>
+            <option value="16x16" selected>16×16</option>
+            <option value="20x16">20×16</option>
+            <option value="20x20">20×20</option>
+            <option value="24x24">24×24</option>
+            <option value="32x32">32×32</option>
+          </select>
+          <select id="ed-blm-import" class="ctrl-sel ed-import-sel">
+            <option value="">Импорт оригинального уровня...</option>
+          </select>
+        </div>
+        <div class="ed-bar-right">
+          <button id="ed-btn-save-lib" class="btn small">💾 Сохранить</button>
+          <button id="ed-btn-export" class="btn small">⬇ .json</button>
+          <label class="btn small">
+            ⬆ .json
+            <input id="ed-json-import" type="file" accept=".json" hidden>
+          </label>
+          <button id="ed-btn-test" class="btn small primary">▶ Тест уровня</button>
+        </div>
+      </div>
+
+      <div class="ed-studio-workspace">
+        <aside class="ed-sidebar">
+          <div class="ed-active-tile-box">
+            <canvas id="ed-active-tile-canvas" width="32" height="32"></canvas>
+            <div class="ed-active-tile-info">
+              <div class="ed-active-lbl">Выбранный тайл</div>
+              <div id="ed-active-tile-name" class="ed-active-name">#18 · Трава</div>
+            </div>
+          </div>
+
+          <div class="ed-tools">
+            <button class="btn tiny active" data-ed-tool="brush" title="Кисть (B)">🖌 Кисть</button>
+            <button class="btn tiny" data-ed-tool="line" title="Линия (L)">╱ Линия</button>
+            <button class="btn tiny" data-ed-tool="rect" title="Прямоугольник (R)">▭ Блок</button>
+            <button class="btn tiny" data-ed-tool="fill" title="Заливка (G)">🪣 Заливка</button>
+            <button class="btn tiny" data-ed-tool="erase" title="Ластик (E)">🧽 Ластик</button>
+            <button class="btn tiny" data-ed-tool="pick" title="Пипетка (I / ПКМ)">💧 Пипетка</button>
+            <button id="ed-btn-undo" class="btn tiny" title="Отменить (Ctrl+Z)">↶</button>
+            <button id="ed-btn-redo" class="btn tiny" title="Повторить (Ctrl+Y)">↷</button>
+            <button id="ed-btn-grid" class="btn tiny active" title="Показать/скрыть сетку">#</button>
+            <button id="ed-btn-clear" class="btn tiny danger" title="Очистить карту">🗑</button>
+          </div>
+
+          <div class="ed-section-label">Источник ассетов:</div>
+          <div id="editor-source-tabs" class="ed-tabs"></div>
+
+          <input id="ed-pal-search" type="search" class="ed-search" placeholder="🔎 Поиск тайла по имени или ID...">
+
+          <div class="ed-cats">
+            <button class="cat-btn active" data-ed-cat="all">Все</button>
+            <button class="cat-btn" data-ed-cat="core">Цели</button>
+            <button class="cat-btn" data-ed-cat="walls">Стены</button>
+            <button class="cat-btn" data-ed-cat="mech">Замки/Лёд</button>
+            <button class="cat-btn" data-ed-cat="conv">Конв./Лазер</button>
+            <button class="cat-btn" data-ed-cat="rot">Камни</button>
+          </div>
+
+          <div id="editor-palette" class="ed-palette"></div>
+        </aside>
+
+        <section class="ed-canvas-area">
+          <div class="ed-canvas-hud">
+            <div id="editor-validation" class="ed-valid ok">✓ Готов к игре</div>
+            <div class="ed-zoom-controls">
+              <button id="ed-btn-zoom-out" class="btn tiny" title="Отдалить (-)">−</button>
+              <span id="ed-zoom-label" class="ed-zoom-label">150%</span>
+              <button id="ed-btn-zoom-in" class="btn tiny" title="Приблизить (+)">+</button>
+              <button id="ed-btn-zoom-fit" class="btn tiny" title="Вписать в экран (0)">Вписать</button>
+            </div>
+          </div>
+          <div id="ed-viewport" class="ed-viewport">
+            <canvas id="editor-canvas" width="640" height="480"></canvas>
+          </div>
+          <div class="ed-statusbar">
+            <div id="editor-status" class="ed-status">ЛКМ — рисовать · ПКМ — пипетка · Колесо — зум · СКМ или Пробел+ЛКМ — двигать карту</div>
+            <div class="ed-shortcuts-hint">B:Кисть · L:Линия · R:Блок · G:Заливка · E:Ластик · 0:Вписать · Ctrl+Z/Y</div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL: CUSTOM JSON LEVELS (TUCKED OUT OF SIGHT) -->
+  <div id="json-modal" class="modal-backdrop" hidden>
+    <div class="modal-box wide">
+      <div class="modal-head">
+        <h2>📂 Пользовательские JSON-уровни</h2>
+        <button id="btn-json-close" class="btn tiny">✕</button>
+      </div>
+      <p class="modal-desc">
+        Загрузите готовый <code>.json</code> уровень или создайте собственный в окне Редактора.
+      </p>
+      <div class="mods-actions">
+        <label class="btn primary small">
+          📂 Импортировать .json
+          <input id="hub-json-upload" type="file" accept=".json" hidden>
+        </label>
+        <button id="btn-json-to-editor" class="btn small">🧱 Открыть редактор</button>
+      </div>
+      <div id="custom-levels-list" class="custom-levels-list"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: BOBBY CARROT 5 & 9 STANDALONE DLCs HUB -->
+  <div id="dlc-modal" class="modal-backdrop" hidden>
+    <div class="modal-box dlc-modal-box">
+      <div class="modal-head">
+        <h2>⭐ Bobby Carrot 5: Forever — База и 9 DLC (.jar)</h2>
+        <button id="btn-dlc-close" class="btn tiny">✕</button>
+      </div>
+      <div class="dlc-subbar">
+        <span id="dlc-status" class="hub-status"></span>
+        <label class="btn small primary">
+          📦 Загрузить несколько DLC (.jar) сразу
+          <input id="dlc-batch-input" type="file" accept=".jar" multiple hidden>
+        </label>
+      </div>
+      <div id="dlc-base-row" class="dlc-base-row"></div>
+      <div class="ed-section-label" style="margin: 10px 0 6px;">9 официальных дополнений (обложки <code>Logos/DLC/d1.png</code>–<code>d9.png</code>):</div>
+      <div id="dlc-grid" class="dlc-grid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: LICENSE JAR KEY GATE -->
+  <div id="jar-modal" class="modal-backdrop" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="jar-modal-title">Требуется лицензионный .jar-ключ</h2>
+        <button id="btn-jar-close" class="btn tiny">✕</button>
+      </div>
+      <p id="jar-modal-desc" class="modal-desc"></p>
+
+      <div id="jar-cached-row" class="cached-key-row" hidden>
+        <div id="jar-cached-info" class="cached-info"></div>
+        <div class="cached-btns">
+          <button id="btn-jar-launch" class="btn primary small">▶ Запустить игру</button>
+          <button id="btn-jar-remove" class="btn danger small">Вынуть ключ</button>
+        </div>
+      </div>
+
+      <div id="jar-drop-zone" class="drop-zone">
+        <div class="drop-icon">🔑</div>
+        <div>Перетащите оригинальный <strong>.jar</strong> сюда или выберите файл</div>
+        <label class="btn primary" style="margin-top:10px;">
+          Выбрать .jar-ключ
+          <input id="jar-file-input" type="file" accept=".jar" hidden>
+        </label>
+        <label class="remember-row">
+          <input id="jar-remember" type="checkbox" checked>
+          <span>Запомнить ключ локально в браузере (IndexedDB)</span>
+        </label>
+        <div id="jar-error" class="error-box" hidden></div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL: COPYRIGHT & LICENSE AGREEMENT (POST-TERMINAL STEP 1) -->
+  <div id="legal-modal" class="modal-backdrop onboarding-backdrop" hidden>
+    <div class="modal-box onboarding-box legal-box">
+      <div class="ob-head">
+        <div class="ob-badge">⚖ АВТОРСКИЕ ПРАВА И ЛИЦЕНЗИЯ</div>
+        <h2>BC Engine v5.24 — Уведомление об использовании</h2>
+      </div>
+      <div class="legal-body">
+        <p>
+          <strong>BC Engine v5.24</strong> — это независимая веб-реализация игрового движка.
+          Проект <strong>не содержит, не хранит и не распространяет</strong> материалы, защищённые авторским правом
+          (спрайты, тайлсеты, шрифты, музыку, звуковые эффекты, карты уровней или байткод оригинальных игр).
+        </p>
+        <p>
+          Все права на оригинальную серию <em>Bobby Carrot</em> принадлежат их законным правообладателям.
+          Для запуска игр вам необходимо <strong>самостоятельно перенести оригинальные лицензионные <code>.jar</code>-файлы
+          со своего телефона</strong> или личной законно приобретённой резервной копии.
+        </p>
+        <div class="legal-note">
+          🔒 Ваши <code>.jar</code>-файлы обрабатываются <strong>исключительно локально в вашем браузере</strong> и никуда не отправляются.
+        </div>
+      </div>
+      <label class="ob-remember">
+        <input id="legal-remember" type="checkbox" checked>
+        <span>Запомнить моё согласие на этом устройстве</span>
+      </label>
+      <div class="ob-actions">
+        <button id="btn-legal-agree" class="btn primary ob-agree-btn">
+          ✓ Согласен: не собираюсь нарушать авторское право и буду использовать только свои файлы
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CLASSIC VS ZVX EDITION PICKER (POST-TERMINAL STEP 2) -->
+  <div id="edition-modal" class="modal-backdrop onboarding-backdrop" hidden>
+    <div class="modal-box onboarding-box edition-box">
+      <div class="ob-head">
+        <div class="ob-badge accent">🎮 BC ENGINE v5.24 · ВЫБОР РЕЖИМА</div>
+        <h2>Какой опыт вы хотите получить?</h2>
+        <p class="ob-sub">Вы в любой момент сможете переключить режим или отдельные моды в меню <strong>«🧩 Моды»</strong>.</p>
+      </div>
+      <div class="edition-grid">
+        <button id="btn-choose-classic" type="button" class="edition-card classic">
+          <div class="ed-card-top">
+            <span class="ed-card-ico">🕹</span>
+            <span class="ed-card-pill">Оригинальный J2ME</span>
+          </div>
+          <h3>Классический опыт</h3>
+          <p>Максимально близко к оригинальным мобильным версиям без лишних надстроек:</p>
+          <ul>
+            <li>Прямой запуск игр по клику на карточку</li>
+            <li>Классические J2ME-меню, разрешение и язык из <code>.jar</code></li>
+            <li>Оригинальное управление и рекорды внутри игр</li>
+          </ul>
+          <span class="ed-card-cta">Выбрать классический опыт →</span>
+        </button>
+
+        <button id="btn-choose-zvx" type="button" class="edition-card zvx">
+          <div class="ed-card-top">
+            <span class="ed-card-ico">✨</span>
+            <span class="ed-card-pill hi">Рекомендуется</span>
+          </div>
+          <h3>ZVX Edition</h3>
+          <p>Полный пакет современных ПК-улучшений для 1080p и 4K мониторов:</p>
+          <ul>
+            <li>Выбор уровней с PNG-превью, замками, монетами и повторами 🎬</li>
+            <li>Профиль игрока и единая таблица рекордов по всей серии</li>
+            <li>Широкий экран 16:9, стандартизированная камера и чистое меню</li>
+            <li>Управление мышкой (BFS + рисование маршрута) и русификатор</li>
+          </ul>
+          <span class="ed-card-cta primary">Выбрать ZVX Edition →</span>
+        </button>
+      </div>
+      <label class="ob-remember">
+        <input id="edition-remember" type="checkbox" checked>
+        <span>Запомнить выбор режима при следующих запусках</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- MODAL: WIDE MODS & PATCHES MANAGER -->
+  <div id="mods-modal" class="modal-backdrop" hidden>
+    <div id="mods-modal-box" class="modal-box mods-modal-box">
+      <div class="mods-head">
+        <div class="mods-head-left">
+          <h2>🧩 Менеджер модов и патчей</h2>
+          <span id="mods-active-pill" class="mods-active-pill">Активно: 0 / 0</span>
+        </div>
+        <div class="mods-head-right">
+          <button id="btn-open-onboarding" class="btn small">⚖ Лицензия и режим</button>
+          <label class="btn small primary">
+            + Загрузить .js / .zip
+            <input id="mod-file-input" type="file" accept=".js,.zip" multiple hidden>
+          </label>
+          <button id="btn-mods-close" class="btn tiny">✕</button>
+        </div>
+      </div>
+
+      <div class="mods-global-pack">
+        <div class="mods-global-info">
+          <div class="mods-global-title-row">
+            <strong>✨ Глобальный пакет улучшений (ZVX Edition)</strong>
+            <span id="mods-global-status" class="mods-global-status">Все улучшения активны</span>
+          </div>
+          <span class="muted">Перетащите <code>.js</code> / <code>.zip</code> мод прямо в это окно или положите в папку <code>mods/</code> (<code>manifest.json</code>).</span>
+        </div>
+        <div class="mods-global-btns">
+          <button id="btn-mods-all-on" class="btn small primary">✨ Включить все (ZVX)</button>
+          <button id="btn-mods-all-off" class="btn small">🕹 Классический (выкл. все)</button>
+        </div>
+      </div>
+
+      <div class="mods-filter-bar">
+        <div class="mods-tabs" role="tablist">
+          <button type="button" class="mods-tab active" data-mod-filter="all">Все <span id="mods-cnt-all">0</span></button>
+          <button type="button" class="mods-tab" data-mod-filter="zvx">✨ ZVX Edition <span id="mods-cnt-zvx">0</span></button>
+          <button type="button" class="mods-tab" data-mod-filter="custom">🔌 Свои моды <span id="mods-cnt-custom">0</span></button>
+          <button type="button" class="mods-tab" data-mod-filter="enabled">✓ Включённые <span id="mods-cnt-enabled">0</span></button>
+        </div>
+        <input id="mods-search" type="search" class="mods-search" placeholder="🔎 Поиск мода...">
+      </div>
+
+      <div id="mods-drop-overlay" class="mods-drop-overlay" hidden>
+        <div class="mods-drop-inner">📦 Отпустите <code>.js</code> или <code>.zip</code> файлы, чтобы установить моды</div>
+      </div>
+
+      <div id="mods-list" class="mods-body"></div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    const DOTS = '.'.repeat(180);
+    const IS_HTTP = location.protocol === 'http:' || location.protocol === 'https:';
+    const MAX_RETRIES = 3;
+    const FILE_TIMEOUT_MS = 22000;
+    const IMG_TIMEOUT_MS = 15000;
+
+    const overlayEl = document.getElementById('boot-terminal');
+    const logEl = document.getElementById('boot-log');
+    const progFillEl = document.getElementById('boot-prog-fill');
+    const statsEl = document.getElementById('boot-stats');
+    const netInfoEl = document.getElementById('bt-net-info');
+    const ledEl = document.getElementById('bt-led');
+    const actionsEl = document.getElementById('boot-actions');
+    const retryBtn = document.getElementById('bt-retry-btn');
+    const skipBtn = document.getElementById('bt-skip-btn');
+
+    const preloadedImages = new Map();
+    const bootStartedAt = performance.now();
+
+    const REQUIRED_FILES = [
+      { kind: 'css', tag: 'CSS',  cls: 't-css', url: 'css/style.css' },
+      { kind: 'js',  tag: 'CORE', cls: '',      url: 'js/core/zip.js' },
+      { kind: 'js',  tag: 'CORE', cls: '',      url: 'js/core/audio.js' },
+      { kind: 'js',  tag: 'CORE', cls: '',      url: 'js/core/registry.js' },
+      { kind: 'js',  tag: 'CORE', cls: '',      url: 'js/core/vault.js' },
+      { kind: 'js',  tag: 'CORE', cls: '',      url: 'js/core/previews.js' },
+      { kind: 'js',  tag: 'CORE', cls: '',      url: 'js/core/replays.js' },
+      { kind: 'js',  tag: 'CORE', cls: '',      url: 'js/core/mods.js' },
+      { kind: 'js',  tag: 'MOD',  cls: 't-mod', url: 'mods/standard-camera-clean-menu.js' },
+      { kind: 'js',  tag: 'MOD',  cls: 't-mod', url: 'mods/draw-route.js' },
+      { kind: 'js',  tag: 'MOD',  cls: 't-mod', url: 'mods/pc-controls-widescreen.js' },
+      { kind: 'js',  tag: 'MOD',  cls: 't-mod', url: 'mods/russian-translation.js' },
+      { kind: 'js',  tag: 'MOD',  cls: 't-mod', url: 'mods/profile-leaderboards.js' },
+      { kind: 'js',  tag: 'ENG',  cls: 't-eng', url: 'js/games/bobby1.js' },
+      { kind: 'js',  tag: 'ENG',  cls: 't-eng', url: 'js/games/bobby2.js' },
+      { kind: 'js',  tag: 'ENG',  cls: 't-eng', url: 'js/games/bobby3.js' },
+      { kind: 'js',  tag: 'ENG',  cls: 't-eng', url: 'js/games/bobby4.js' },
+      { kind: 'js',  tag: 'ENG',  cls: 't-eng', url: 'js/games/bobby5.js' },
+      { kind: 'js',  tag: 'EDIT', cls: 't-eng', url: 'js/editor/editor.js' }
+    ];
+
+    const OPTIONAL_IMAGES = [
+      'Logos/b1.png', 'Logos/b2.png', 'Logos/b3.png', 'Logos/b4.png', 'Logos/b5.png',
+      'Logos/DLC/d1.png', 'Logos/DLC/d2.png', 'Logos/DLC/d3.png', 'Logos/DLC/d4.png', 'Logos/DLC/d5.png',
+      'Logos/DLC/d6.png', 'Logos/DLC/d7.png', 'Logos/DLC/d8.png', 'Logos/DLC/d9.png',
+      'Logos/titles/title1.png', 'Logos/titles/title2.png', 'Logos/titles/title3.png', 'Logos/titles/title4.png', 'Logos/titles/title5.png'
+    ];
+
+    const APP_ENTRY = { kind: 'js', tag: 'APP', cls: 't-sys', url: 'js/app.js' };
+    const HYDRATION_STEPS = 5;
+    const TOTAL_STEPS = REQUIRED_FILES.length + OPTIONAL_IMAGES.length + 1 + HYDRATION_STEPS;
+
+    let doneCount = 0;
+    let finished = false;
+    let lastFailedIdx = -1;
+    let phase = 'required';
+
+    if (netInfoEl) {
+      netInfoEl.textContent = IS_HTTP ? `HOST: ${location.host}` : 'MODE: LOCAL (file://)';
+    }
+
+    function updateProgress() {
+      const pct = Math.min(100, Math.round((doneCount / Math.max(1, TOTAL_STEPS)) * 100));
+      const sec = ((performance.now() - bootStartedAt) / 1000).toFixed(1);
+      if (progFillEl) progFillEl.style.width = `${pct}%`;
+      if (statsEl) statsEl.textContent = `${pct}% · ${doneCount}/${TOTAL_STEPS} · ${sec}s`;
+    }
+
+    function appendRow(tag, cls, name) {
+      const row = document.createElement('div');
+      row.className = 'bt-line';
+      row.innerHTML =
+        `<span class="bt-tag ${cls}">[${tag}]</span>` +
+        `<span class="bt-name"></span>` +
+        `<span class="bt-dots">${DOTS}</span>` +
+        `<span class="bt-status wait">...</span>` +
+        `<span class="bt-extra"></span>`;
+      row.querySelector('.bt-name').textContent = name;
+      logEl.appendChild(row);
+      logEl.scrollTop = logEl.scrollHeight;
+      return {
+        set(statusClass, statusText, extraText) {
+          const st = row.querySelector('.bt-status');
+          const ex = row.querySelector('.bt-extra');
+          st.className = 'bt-status ' + statusClass;
+          st.textContent = statusText;
+          if (extraText != null) ex.textContent = extraText;
+          logEl.scrollTop = logEl.scrollHeight;
+        }
+      };
+    }
+
+    function appendBanner(text, isErr) {
+      const el = document.createElement('div');
+      el.className = 'bt-done-msg' + (isErr ? ' err' : '');
+      el.textContent = text;
+      logEl.appendChild(el);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function withRetryUrl(url, attempt) {
+      if (!IS_HTTP || attempt <= 1) return url;
+      return url + (url.includes('?') ? '&' : '?') + 'r=' + attempt + '_' + Date.now();
+    }
+
+    function loadCssOnce(url, attempt) {
+      return new Promise((resolve, reject) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = withRetryUrl(url, attempt);
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          link.remove();
+          reject(new Error('timeout'));
+        }, FILE_TIMEOUT_MS);
+        link.onload = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        link.onerror = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          link.remove();
+          reject(new Error('load error'));
+        };
+        document.head.appendChild(link);
+      });
+    }
+
+    function loadScriptOnce(url, attempt) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = withRetryUrl(url, attempt);
+        s.async = false;
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          s.remove();
+          reject(new Error('timeout'));
+        }, FILE_TIMEOUT_MS);
+        s.onload = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        s.onerror = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          s.remove();
+          reject(new Error('load error'));
+        };
+        document.body.appendChild(s);
+      });
+    }
+
+    async function loadRequiredEntry(entry) {
+      const row = appendRow(entry.tag, entry.cls, entry.url);
+      const t0 = performance.now();
+      for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        if (attempt > 1) {
+          row.set('retry', `ПОВТ ${attempt}/${MAX_RETRIES}`, '');
+          await new Promise((r) => setTimeout(r, 450 * attempt));
+        }
+        try {
+          if (entry.kind === 'css') await loadCssOnce(entry.url, attempt);
+          else await loadScriptOnce(entry.url, attempt);
+          const ms = Math.max(1, Math.round(performance.now() - t0));
+          row.set('ok', 'OK', `${ms} ms`);
+          doneCount++;
+          updateProgress();
+          return true;
+        } catch (err) {
+          if (attempt === MAX_RETRIES) {
+            row.set('fail', 'FAIL', err && err.message ? err.message : 'ошибка');
+            return false;
+          }
+        }
+      }
+      return false;
+    }
+
+    function preloadImageOnce(url, attempt) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          reject(new Error('timeout'));
+        }, IMG_TIMEOUT_MS);
+        img.onload = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if ((img.naturalWidth || img.width) > 0) resolve(img);
+          else resolve(null);
+        };
+        img.onerror = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(null); // optional image simply not present -> clean SKIP
+        };
+        img.src = withRetryUrl(url, attempt);
+      });
+    }
+
+    async function preloadOptionalImages() {
+      const CONCURRENCY = 4;
+      let cursor = 0;
+
+      async function worker() {
+        while (cursor < OPTIONAL_IMAGES.length) {
+          const url = OPTIONAL_IMAGES[cursor++];
+          const row = appendRow('IMG', 't-img', url);
+          let img = null;
+          for (let attempt = 1; attempt <= 2; attempt++) {
+            try {
+              img = await preloadImageOnce(url, attempt);
+              break;
+            } catch (e) {
+              if (attempt === 1) row.set('retry', 'ПОВТ 2/2', 'timeout');
+            }
+          }
+          preloadedImages.set(url, img);
+          if (img) {
+            row.set('ok', 'OK', `${img.naturalWidth}×${img.naturalHeight}`);
+          } else {
+            row.set('skip', 'SKIP', 'нет файла');
+          }
+          doneCount++;
+          updateProgress();
+        }
+      }
+
+      await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+    }
+
+    let onTerminalClosed = null;
+
+    function hideTerminal() {
+      if (finished) return;
+      finished = true;
+      document.body.classList.remove('booting');
+      if (overlayEl) {
+        overlayEl.classList.add('fade-out');
+        setTimeout(() => {
+          if (overlayEl) overlayEl.hidden = true;
+          if (typeof onTerminalClosed === 'function') {
+            const cb = onTerminalClosed;
+            onTerminalClosed = null;
+            cb();
+          }
+        }, 340);
+      } else if (typeof onTerminalClosed === 'function') {
+        const cb = onTerminalClosed;
+        onTerminalClosed = null;
+        cb();
+      }
+    }
+
+    async function runBootSequence(startIdx) {
+      actionsEl.hidden = true;
+      ledEl.classList.remove('err');
+
+      if (phase === 'required') {
+        for (let i = Math.max(0, startIdx || 0); i < REQUIRED_FILES.length; i++) {
+          const ok = await loadRequiredEntry(REQUIRED_FILES[i]);
+          if (!ok) {
+            lastFailedIdx = i;
+            ledEl.classList.add('err');
+            appendBanner(`>> ОШИБКА ЗАГРУЗКИ ${REQUIRED_FILES[i].url}. Проверьте интернет и нажмите «Повторить».`, true);
+            actionsEl.hidden = false;
+            return;
+          }
+        }
+        phase = 'images';
+      }
+
+      if (phase === 'images') {
+        await preloadOptionalImages();
+        phase = 'app';
+      }
+
+      if (phase === 'app') {
+        const ok = await loadRequiredEntry(APP_ENTRY);
+        if (!ok) {
+          ledEl.classList.add('err');
+          appendBanner('>> ОШИБКА ЗАГРУЗКИ js/app.js. Нажмите «Повторить».', true);
+          actionsEl.hidden = false;
+          return;
+        }
+        phase = 'hydrate';
+      }
+    }
+
+    retryBtn.addEventListener('click', () => {
+      if (phase === 'hydrate') location.reload();
+      else runBootSequence(phase === 'required' ? lastFailedIdx : 0);
+    });
+    skipBtn.addEventListener('click', hideTerminal);
+
+    window.BC_ENGINE_VERSION = 'v5.24';
+    window.BobbyBoot = {
+      version: 'v5.24',
+      preloadedImages,
+      setOnDone(fn) {
+        onTerminalClosed = fn;
+        if (finished && typeof fn === 'function') {
+          onTerminalClosed = null;
+          fn();
+        }
+      },
+      async runStep(tag, label, fn) {
+        const row = appendRow(tag, 't-sys', label);
+        const t0 = performance.now();
+        try {
+          const info = await fn();
+          const ms = Math.max(1, Math.round(performance.now() - t0));
+          row.set('ok', 'OK', info ? `${info}` : `${ms} ms`);
+          doneCount = Math.min(TOTAL_STEPS, doneCount + 1);
+          updateProgress();
+          return info;
+        } catch (err) {
+          row.set('fail', 'FAIL', err && err.message ? err.message : 'ошибка');
+          doneCount = Math.min(TOTAL_STEPS, doneCount + 1);
+          updateProgress();
+          throw err;
+        }
+      },
+      complete() {
+        doneCount = TOTAL_STEPS;
+        updateProgress();
+        const totalSec = ((performance.now() - bootStartedAt) / 1000).toFixed(2);
+        appendBanner(`>> ВСЕ ФАЙЛЫ ПРОВЕРЕНЫ И ЗАГРУЖЕНЫ (${totalSec}s). ЗАПУСК BC ENGINE v5.24 · ZVX EDITION...`, false);
+        setTimeout(hideTerminal, 420);
+      },
+      completeWithWarning(msg) {
+        ledEl.classList.add('err');
+        appendBanner(`>> ЗАПУСК С ПРЕДУПРЕЖДЕНИЕМ: ${msg}`, true);
+        actionsEl.hidden = false;
+      }
+    };
+
+    updateProgress();
+    runBootSequence(0);
+  })();
+  </script>
+</body>
+</html>
