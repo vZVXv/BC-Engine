@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bobby Carrot Collection — BC Engine v5.24 & Level Editor</title>
+  <title>Bobby Carrot Collection — BC Engine v5.27 & Level Editor</title>
   <style id="boot-critical-css">
     [hidden] { display: none !important; }
     html, body { margin: 0; padding: 0; height: 100%; background: #070b08; color: #dff3e3; }
@@ -221,12 +221,12 @@
       <div class="bt-header">
         <div class="bt-title">
           <span id="bt-led" class="bt-dot-led"></span>
-          <span>BC ENGINE v5.24 · ZVX EDITION // BOOT TERMINAL</span>
+          <span>BC ENGINE v5.27 · ZVX EDITION // BOOT TERMINAL</span>
         </div>
         <div id="bt-net-info" class="bt-meta">Проверка файлов...</div>
       </div>
       <div class="bt-banner">
-        <div>BC ENGINE v5.24 PRE-FLIGHT ASSET VERIFIER &amp; LOADER</div>
+        <div>BC ENGINE v5.27 PRE-FLIGHT ASSET VERIFIER &amp; LOADER</div>
         <div class="bt-dim">Загрузка и проверка стилей, ядра, 5 движков, модов и графики перед запуском...</div>
       </div>
       <div id="boot-log" class="bt-log"></div>
@@ -247,11 +247,11 @@
         <span class="brand-icon">🥕</span>
         <div>
           <div class="brand-title">BOBBY CARROT · COLLECTION</div>
-          <div class="brand-sub">BC Engine v5.24 · JAR Key · Mods · JSON Editor</div>
+          <div class="brand-sub">BC Engine v5.27 · JAR Key · Mods · JSON Editor</div>
         </div>
       </div>
       <nav class="top-nav">
-        <button id="btn-nav-hub" class="nav-btn active">🎮 Коллекция</button>
+        <button id="btn-bulk-keys" class="nav-btn keys-btn" title="Автоматически найти и подключить все подходящие .jar ключи (даже если набор неполный)">🔑 Вставить все ключи</button>
         <button id="btn-open-editor" class="nav-btn">🧱 Редактор</button>
         <button id="btn-open-json" class="nav-btn">📂 Свои JSON</button>
         <button id="btn-open-mods" class="nav-btn accent">🧩 Моды (<span id="mods-count-badge">0</span>)</button>
@@ -518,16 +518,66 @@
   </div>
 
 
+
+  <!-- MODAL: BULK AUTO-DETECT ALL JAR KEYS -->
+  <div id="bulk-keys-modal" class="modal-backdrop" hidden>
+    <div id="bulk-keys-box" class="modal-box bulk-keys-box">
+      <div class="modal-head">
+        <div class="bulk-head-left">
+          <h2>🔑 Вставить все ключи (.jar)</h2>
+          <span id="bulk-keys-pill" class="mods-active-pill">0/5 игр + 0/9 DLC</span>
+        </div>
+        <button id="btn-bulk-close" class="btn tiny">✕</button>
+      </div>
+
+      <p class="modal-desc">
+        Выберите сразу несколько <code>.jar</code> файлов или целую папку (можно неполный список и вперемешку с другими файлами) —
+        движок сам определит части <strong>Bobby Carrot 1–5</strong> и <strong>DLC #1–#9</strong> и подключит всё, что найдёт.
+      </p>
+
+      <div id="bulk-keys-slots" class="bulk-slots"></div>
+
+      <div id="bulk-drop-zone" class="drop-zone bulk-drop-zone">
+        <div class="bulk-drop-ico">📦</div>
+        <div class="bulk-drop-title">Перетащите сюда <code>.jar</code> файлы или целую папку с играми</div>
+        <div class="bulk-drop-actions">
+          <label class="btn small primary">
+            📄 Выбрать .jar файлы
+            <input id="bulk-jar-files" type="file" accept=".jar" multiple hidden>
+          </label>
+          <label class="btn small">
+            📁 Выбрать папку с .jar
+            <input id="bulk-jar-folder" type="file" webkitdirectory directory multiple hidden>
+          </label>
+        </div>
+      </div>
+
+      <div class="bulk-options">
+        <label class="chk-row" style="margin-bottom:0;">
+          <input id="bulk-remember" type="checkbox" checked>
+          <span>Запомнить все найденные ключи в браузере (IndexedDB)</span>
+        </label>
+        <label class="chk-row" style="margin-bottom:0;">
+          <input id="bulk-overwrite" type="checkbox" checked>
+          <span>Обновлять уже загруженные слоты</span>
+        </label>
+      </div>
+
+      <div id="bulk-summary" class="bulk-summary" hidden></div>
+      <div id="bulk-log" class="bulk-log" hidden></div>
+    </div>
+  </div>
+
   <!-- MODAL: COPYRIGHT & LICENSE AGREEMENT (POST-TERMINAL STEP 1) -->
   <div id="legal-modal" class="modal-backdrop onboarding-backdrop" hidden>
     <div class="modal-box onboarding-box legal-box">
       <div class="ob-head">
         <div class="ob-badge">⚖ АВТОРСКИЕ ПРАВА И ЛИЦЕНЗИЯ</div>
-        <h2>BC Engine v5.24 — Уведомление об использовании</h2>
+        <h2>BC Engine v5.27 — Уведомление об использовании</h2>
       </div>
       <div class="legal-body">
         <p>
-          <strong>BC Engine v5.24</strong> — это независимая веб-реализация игрового движка.
+          <strong>BC Engine v5.27</strong> — это независимая веб-реализация игрового движка.
           Проект <strong>не содержит, не хранит и не распространяет</strong> материалы, защищённые авторским правом
           (спрайты, тайлсеты, шрифты, музыку, звуковые эффекты, карты уровней или байткод оригинальных игр).
         </p>
@@ -556,7 +606,7 @@
   <div id="edition-modal" class="modal-backdrop onboarding-backdrop" hidden>
     <div class="modal-box onboarding-box edition-box">
       <div class="ob-head">
-        <div class="ob-badge accent">🎮 BC ENGINE v5.24 · ВЫБОР РЕЖИМА</div>
+        <div class="ob-badge accent">🎮 BC ENGINE v5.27 · ВЫБОР РЕЖИМА</div>
         <h2>Какой опыт вы хотите получить?</h2>
         <p class="ob-sub">Вы в любой момент сможете переключить режим или отдельные моды в меню <strong>«🧩 Моды»</strong>.</p>
       </div>
@@ -961,9 +1011,9 @@
     });
     skipBtn.addEventListener('click', hideTerminal);
 
-    window.BC_ENGINE_VERSION = 'v5.24';
+    window.BC_ENGINE_VERSION = 'v5.27';
     window.BobbyBoot = {
-      version: 'v5.24',
+      version: 'v5.27',
       preloadedImages,
       setOnDone(fn) {
         onTerminalClosed = fn;
@@ -993,7 +1043,7 @@
         doneCount = TOTAL_STEPS;
         updateProgress();
         const totalSec = ((performance.now() - bootStartedAt) / 1000).toFixed(2);
-        appendBanner(`>> ВСЕ ФАЙЛЫ ПРОВЕРЕНЫ И ЗАГРУЖЕНЫ (${totalSec}s). ЗАПУСК BC ENGINE v5.24 · ZVX EDITION...`, false);
+        appendBanner(`>> ВСЕ ФАЙЛЫ ПРОВЕРЕНЫ И ЗАГРУЖЕНЫ (${totalSec}s). ЗАПУСК BC ENGINE v5.27 · ZVX EDITION...`, false);
         setTimeout(hideTerminal, 420);
       },
       completeWithWarning(msg) {

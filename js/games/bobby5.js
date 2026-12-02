@@ -26,7 +26,7 @@ window.Bobby5Engine = (function () {
       28: 'MENU', 29: 'BACK', 30: 'OK', 31: 'CONTINUE', 32: 'YES', 33: 'NO',
       37: 'PAUSED', 38: 'LOADING...', 39: 'LEVEL ', 40: 'SANDMAN', 41: 'STATION', 42: 'BONUS', 43: 'INTRO',
       44: 'CLEARED!', 45: 'TIME: ', 46: 'COINS: ', 47: 'TOTAL: ', 48: '/', 49: 'STORY', 50: 'CONTROLS',
-      51: 'ERROR!', 52: 'BOBBY CARROT 5: FOREVER#(C) FDG#BC ENGINE V5.24',
+      51: 'ERROR!', 52: 'BOBBY CARROT 5: FOREVER#(C) FDG#BC ENGINE V5.27',
       53: 'PRESS ANY KEY', 54: 'TIME UP!', 55: 'EXIT LEVEL?', 56: 'QUIT GAME?', 57: 'ENABLE SOUND?',
       81: 'PRESS ANY KEY', 87: 'TURBO SHOES: ', 88: 'COIN RADAR: ', 89: 'MUSIC: ', 90: 'RND',
       98: 'NOT ENOUGH COINS!', 99: 'BUY ITEM?', 100: 'COINS: ', 101: '#',

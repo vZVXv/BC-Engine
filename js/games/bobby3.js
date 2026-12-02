@@ -12,7 +12,7 @@ window.Bobby3Engine = (function () {
     'Bobby Carrot 3: Evolution!\nCollect all carrots across 7 exciting episodes featuring water diving, wooden rafts and river currents!\n\n',
     'Controls:\nMove Bobby with WASD or Arrow keys (', ', ', 'Press Space or 5 for overview.\n',
     'Press R to restart the level.',
-    'Bobby Carrot 3: Evolution v', '\n(c) FDG\nBC Engine v5.24 Edition',
+    'Bobby Carrot 3: Evolution v', '\n(c) FDG\nBC Engine v5.27 Edition',
     'Carrot:\nCollect all land and water carrots to open the exit.',
     'Exit:\nRun across once all carrots are collected.',
     'Key & Lock:\nCollect matching keys to unlock gates.',

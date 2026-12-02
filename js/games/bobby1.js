@@ -39,7 +39,7 @@ window.Bobby1Engine = (function () {
     'Controls:\nMove Bobby with WASD or Arrow keys.\nPress Space or 5 to overview the level.\nPress R to quickly restart the current level.\nUse Q/Enter for Left softkey and E/Esc for Right softkey.';
 
   const CREDITS_TEXT =
-    'Bobby Carrot (c) FDG\nWeb: www.fdgsoft.de\n\nGraphics: Florian Freisleder\nMusic & SFX: Thomas Polaschek\nProgramming: Bernhard Prischl\n\nBC Engine v5.24 & Level Editor Edition';
+    'Bobby Carrot (c) FDG\nWeb: www.fdgsoft.de\n\nGraphics: Florian Freisleder\nMusic & SFX: Thomas Polaschek\nProgramming: Bernhard Prischl\n\nBC Engine v5.27 & Level Editor Edition';
 
   class Bobby1Instance {
     constructor(canvas, pack, options = {}) {

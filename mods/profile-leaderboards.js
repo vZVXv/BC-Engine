@@ -630,10 +630,6 @@
   let lsCardCol = null;
   let lsTitle = null;
   let lsProgressBadge = null;
-  let lsDlcSwitcher = null;
-  let lsDlcLabel = null;
-  let btnLsDlcPrev = null;
-  let btnLsDlcNext = null;
   let btnLsExportPreviews = null;
   let lsBody = null;
   let lsSelectedGameId = 'b1';
@@ -1002,6 +998,73 @@
     const actions = document.createElement('div');
     actions.className = 'ls-card-actions';
 
+    if (isB5) {
+      const chain = getBc5Chain();
+      const idx = Math.max(0, chain.findIndex((g) => g.id === activeDef.id));
+      const curName = activeDef.isDlc ? `DLC #${activeDef.order}` : 'База (Ч.5)';
+
+      const dlcPicker = document.createElement('div');
+      dlcPicker.className = 'ls-dlc-picker';
+
+      const head = document.createElement('div');
+      head.className = 'ls-dlc-picker-head';
+
+      const btnPrev = document.createElement('button');
+      btnPrev.type = 'button';
+      btnPrev.className = 'ls-dlc-step-btn';
+      btnPrev.textContent = '◀';
+      btnPrev.title = 'Предыдущий набор (←)';
+      btnPrev.addEventListener('click', () => stepBc5Dlc(-1));
+
+      const curLbl = document.createElement('div');
+      curLbl.className = 'ls-dlc-picker-cur';
+      curLbl.innerHTML = `<strong>${escapeHtml(curName)}</strong><span>${idx + 1}/${chain.length}</span>`;
+
+      const btnNext = document.createElement('button');
+      btnNext.type = 'button';
+      btnNext.className = 'ls-dlc-step-btn';
+      btnNext.textContent = '▶';
+      btnNext.title = 'Следующий набор (→)';
+      btnNext.addEventListener('click', () => stepBc5Dlc(1));
+
+      head.append(btnPrev, curLbl, btnNext);
+
+      const pills = document.createElement('div');
+      pills.className = 'ls-dlc-pills';
+
+      for (const item of chain) {
+        const itemPack = window.BobbyVault.getPack(item.id);
+        const isCurrent = item.id === activeDef.id;
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'ls-dlc-pill'
+          + (isCurrent ? ' active' : '')
+          + (itemPack ? ' loaded' : ' missing');
+        pill.textContent = item.isDlc ? `D${item.order}` : 'Ч.5';
+
+        const itemName = (item.isDlc && itemPack && itemPack.keyInfo && itemPack.keyInfo.midletName)
+          ? itemPack.keyInfo.midletName
+          : item.title;
+        if (itemPack) {
+          const itemProg = countGameProgress(item.id, completedSet);
+          if (itemProg.total > 0 && itemProg.done >= itemProg.total) pill.classList.add('completed');
+          pill.title = `${itemName} · Пройдено ${itemProg.done}/${itemProg.total}`;
+        } else {
+          pill.title = `${itemName} · Ключ .jar не загружен`;
+        }
+
+        pill.addEventListener('click', () => {
+          if (lsSelectedGameId === item.id) return;
+          lsSelectedGameId = item.id;
+          renderLevelSelectModal();
+        });
+        pills.appendChild(pill);
+      }
+
+      dlcPicker.append(head, pills);
+      actions.appendChild(dlcPicker);
+    }
+
     if (pack && activeDef.engineReady) {
       const btnStart = document.createElement('button');
       btnStart.className = 'btn primary launch-main';
@@ -1056,18 +1119,6 @@
     lsTitle.textContent = '🗺 Выбор уровней';
     lsProgressBadge.textContent = pack ? `✓ ${prog.done} / ${prog.total}` : '🔒 Нет ключа';
     if (btnLsExportPreviews) btnLsExportPreviews.hidden = !pack;
-
-    if (isB5) {
-      const chain = getBc5Chain();
-      const idx = Math.max(0, chain.findIndex((g) => g.id === activeDef.id));
-      lsDlcSwitcher.hidden = false;
-      const curName = activeDef.isDlc ? `DLC #${activeDef.order}` : 'База (Ч.5)';
-      lsDlcLabel.textContent = `${curName} · ${idx + 1}/${chain.length}`;
-      const nextItem = chain[(idx + 1) % chain.length];
-      btnLsDlcNext.textContent = nextItem.isDlc ? `DLC #${nextItem.order} ▶` : 'База ▶';
-    } else {
-      lsDlcSwitcher.hidden = true;
-    }
 
     lsBody.innerHTML = '';
     if (!pack) {
@@ -1233,11 +1284,6 @@
                 <h2 id="ls-title">🗺 Выбор уровней</h2>
                 <span id="ls-progress-badge" class="ls-progress-badge"></span>
               </div>
-              <div id="ls-dlc-switcher" class="ls-dlc-switcher" hidden>
-                <button id="btn-ls-dlc-prev" class="btn small ls-arrow-btn" title="Предыдущий набор (←)">◀</button>
-                <span id="ls-dlc-label" class="ls-dlc-label">База · 1/10</span>
-                <button id="btn-ls-dlc-next" class="btn small primary ls-arrow-btn" title="Следующий DLC (→)">DLC ▶</button>
-              </div>
               <button id="btn-ls-export-previews" class="btn small" title="Собрать и сохранить PNG-превью уровней этой игры в папку imgs/games/">💾 Превью → imgs/games</button>
               <button id="btn-ls-close" class="btn tiny">✕</button>
             </div>
@@ -1251,15 +1297,9 @@
     lsCardCol = lsModalEl.querySelector('#ls-card-col');
     lsTitle = lsModalEl.querySelector('#ls-title');
     lsProgressBadge = lsModalEl.querySelector('#ls-progress-badge');
-    lsDlcSwitcher = lsModalEl.querySelector('#ls-dlc-switcher');
-    lsDlcLabel = lsModalEl.querySelector('#ls-dlc-label');
-    btnLsDlcPrev = lsModalEl.querySelector('#btn-ls-dlc-prev');
-    btnLsDlcNext = lsModalEl.querySelector('#btn-ls-dlc-next');
     btnLsExportPreviews = lsModalEl.querySelector('#btn-ls-export-previews');
     lsBody = lsModalEl.querySelector('#ls-body');
 
-    btnLsDlcPrev.addEventListener('click', () => stepBc5Dlc(-1));
-    btnLsDlcNext.addEventListener('click', () => stepBc5Dlc(1));
     lsModalEl.querySelector('#btn-ls-close').addEventListener('click', closeLevelSelectModal);
     lsModalEl.addEventListener('click', (e) => { if (e.target === lsModalEl) closeLevelSelectModal(); });
 
@@ -1411,6 +1451,7 @@
 
       onJarChanged(gameId) {
         invalidateGameCaches(gameId);
+        if (lsModalEl && !lsModalEl.hidden) renderLevelSelectModal();
       }
     }
   });

@@ -5,7 +5,21 @@
   const viewEditor = document.getElementById('view-editor');
   const btnOpenEditor = document.getElementById('btn-open-editor');
   const btnEditorClose = document.getElementById('btn-editor-close');
-  const btnNavHub = document.getElementById('btn-nav-hub');
+  const btnBulkKeys = document.getElementById('btn-bulk-keys');
+  const brandHomeEl = document.querySelector('.topbar .brand');
+
+  // Bulk Auto-Detect JAR Keys Modal
+  const bulkKeysModal = document.getElementById('bulk-keys-modal');
+  const bulkKeysPill = document.getElementById('bulk-keys-pill');
+  const bulkKeysSlots = document.getElementById('bulk-keys-slots');
+  const bulkDropZone = document.getElementById('bulk-drop-zone');
+  const bulkJarFiles = document.getElementById('bulk-jar-files');
+  const bulkJarFolder = document.getElementById('bulk-jar-folder');
+  const bulkRemember = document.getElementById('bulk-remember');
+  const bulkOverwrite = document.getElementById('bulk-overwrite');
+  const bulkSummary = document.getElementById('bulk-summary');
+  const bulkLog = document.getElementById('bulk-log');
+  const btnBulkClose = document.getElementById('btn-bulk-close');
 
   const gamesGrid = document.getElementById('games-grid');
   const hubStatus = document.getElementById('hub-status');
@@ -106,7 +120,6 @@
     viewPlay.hidden = true;
     viewEditor.hidden = true;
     viewHub.hidden = false;
-    btnNavHub.classList.add('active');
     renderHubCards();
     renderCustomLevels();
   }
@@ -116,11 +129,11 @@
     if (window.BobbyProfileMod) window.BobbyProfileMod.closeLevelSelectModal();
     jsonModal.hidden = true;
     dlcModal.hidden = true;
+    if (bulkKeysModal) bulkKeysModal.hidden = true;
     document.body.classList.remove('editor-mode');
     document.body.classList.add('playing-mode');
     viewHub.hidden = true;
     viewPlay.hidden = false;
-    btnNavHub.classList.remove('active');
   }
 
   function openEditorWindow() {
@@ -134,12 +147,12 @@
     if (window.BobbyProfileMod) window.BobbyProfileMod.closeLevelSelectModal();
     jsonModal.hidden = true;
     dlcModal.hidden = true;
+    if (bulkKeysModal) bulkKeysModal.hidden = true;
     document.body.classList.remove('playing-mode');
     document.body.classList.add('editor-mode');
     viewHub.hidden = true;
     viewPlay.hidden = true;
     viewEditor.hidden = false;
-    btnNavHub.classList.remove('active');
     window.BobbyEditor.onShow();
   }
 
@@ -148,7 +161,7 @@
     showHub();
   }
 
-  btnNavHub.addEventListener('click', () => showHub());
+  if (brandHomeEl) { brandHomeEl.style.cursor = 'pointer'; brandHomeEl.addEventListener('click', () => showHub()); }
   btnOpenEditor.addEventListener('click', openEditorWindow);
   btnEditorClose.addEventListener('click', closeEditorWindow);
 
@@ -459,6 +472,7 @@
     window.BobbyMods.emit('onJarChanged', '*', modalGameDef.id);
     renderHubCards();
     window.BobbyEditor.refreshAssets();
+    if (!dlcModal.hidden) renderDlcModal(window.BobbyRegistry.getById('b5'));
     openJarModal(modalGameDef, pendingCustomLevel);
   });
 
@@ -491,6 +505,299 @@
   jarDropZone.addEventListener('dragleave', () => jarDropZone.classList.remove('dragover'));
   jarDropZone.addEventListener('drop', (e) => { e.preventDefault(); jarDropZone.classList.remove('dragover'); if (e.dataTransfer.files[0]) processJarUpload(e.dataTransfer.files[0]); });
   jarFileInput.addEventListener('change', (e) => { if (e.target.files[0]) processJarUpload(e.target.files[0]); e.target.value = ''; });
+
+  // ---- Bulk Auto-Detect & Mount All JAR Keys Modal ----
+  let bulkBusy = false;
+
+  function renderBulkSlotsStatus() {
+    if (!bulkKeysSlots) return;
+    const mainGames = window.BobbyRegistry.getAll();
+    const dlcs = window.BobbyRegistry.getDlcsFor('b5');
+    const allSlots = [
+      ...mainGames.map((g) => ({ id: g.id, short: `Ч.${g.order}`, title: g.title })),
+      ...dlcs.map((d) => ({ id: d.id, short: `D${d.order}`, title: d.title, isDlc: true }))
+    ];
+    const mainLoaded = mainGames.filter((g) => window.BobbyVault.hasPack(g.id)).length;
+    const dlcLoaded = dlcs.filter((d) => window.BobbyVault.hasPack(d.id)).length;
+    if (bulkKeysPill) bulkKeysPill.textContent = `${mainLoaded}/5 игр + ${dlcLoaded}/9 DLC`;
+
+    bulkKeysSlots.innerHTML = '';
+    for (const s of allSlots) {
+      const pk = window.BobbyVault.getPack(s.id);
+      const chip = document.createElement('span');
+      chip.className = 'bulk-slot' + (pk ? ' ok' : '') + (s.isDlc ? ' dlc' : '');
+      chip.title = pk ? `${s.title} · Активен (${pk.filename})` : `${s.title} · Не загружен`;
+      chip.textContent = (pk ? '✓ ' : '○ ') + s.short;
+      bulkKeysSlots.appendChild(chip);
+    }
+  }
+
+  function openBulkKeysModal() {
+    renderBulkSlotsStatus();
+    if (bulkKeysModal) bulkKeysModal.hidden = false;
+  }
+
+  function closeBulkKeysModal() {
+    if (bulkKeysModal) bulkKeysModal.hidden = true;
+  }
+
+  function appendBulkLogRow(kind, badge, text, detail) {
+    if (!bulkLog) return;
+    bulkLog.hidden = false;
+    const row = document.createElement('div');
+    row.className = 'bulk-log-row ' + kind;
+    row.innerHTML = `<span class="bulk-log-badge"></span><span class="bulk-log-main"></span><span class="bulk-log-det"></span>`;
+    row.querySelector('.bulk-log-badge').textContent = badge;
+    row.querySelector('.bulk-log-main').textContent = text;
+    row.querySelector('.bulk-log-det').textContent = detail || '';
+    bulkLog.appendChild(row);
+    bulkLog.scrollTop = bulkLog.scrollHeight;
+  }
+
+  async function collectFilesFromDataTransfer(dataTransfer) {
+    const out = [];
+    const items = dataTransfer && dataTransfer.items ? Array.from(dataTransfer.items) : [];
+    const hasEntries = items.some((it) => typeof it.webkitGetAsEntry === 'function');
+
+    if (hasEntries) {
+      const readEntry = (entry) => new Promise((resolve) => {
+        if (!entry) return resolve();
+        if (entry.isFile) {
+          entry.file((f) => { if (f) out.push(f); resolve(); }, () => resolve());
+          return;
+        }
+        if (entry.isDirectory) {
+          const reader = entry.createReader();
+          const readChunk = () => {
+            reader.readEntries(async (entries) => {
+              if (!entries || entries.length === 0) return resolve();
+              for (const ent of entries) await readEntry(ent);
+              readChunk();
+            }, () => resolve());
+          };
+          readChunk();
+          return;
+        }
+        resolve();
+      });
+      for (const it of items) {
+        const entry = it.webkitGetAsEntry ? it.webkitGetAsEntry() : null;
+        if (entry) await readEntry(entry);
+        else if (it.kind === 'file') {
+          const f = it.getAsFile();
+          if (f) out.push(f);
+        }
+      }
+      return out;
+    }
+
+    return dataTransfer && dataTransfer.files ? Array.from(dataTransfer.files) : [];
+  }
+
+  async function processBulkJarFiles(rawFiles) {
+    if (bulkBusy) return;
+    const allFiles = Array.from(rawFiles || []);
+    if (!allFiles.length) return;
+
+    const jarFiles = allFiles.filter((f) => /\.jar$/i.test(f.name || ''));
+    const skippedNonJar = allFiles.length - jarFiles.length;
+
+    bulkBusy = true;
+    if (bulkLog) { bulkLog.innerHTML = ''; bulkLog.hidden = false; }
+    if (bulkSummary) {
+      bulkSummary.hidden = false;
+      bulkSummary.className = 'bulk-summary scanning';
+      bulkSummary.textContent = jarFiles.length > 0
+        ? `⏳ Сканирование ${jarFiles.length} .jar файлов...`
+        : '⚠ Среди выбранных файлов нет ни одного .jar архива.';
+    }
+
+    if (jarFiles.length === 0) {
+      bulkBusy = false;
+      return;
+    }
+
+    const remember = !bulkRemember || bulkRemember.checked;
+    const overwrite = !bulkOverwrite || bulkOverwrite.checked;
+
+    // Pass 1: Extract & detect every JAR file
+    const candidates = [];
+    let failCount = 0;
+    const seenBatchFp = new Set();
+
+    for (let i = 0; i < jarFiles.length; i++) {
+      const file = jarFiles[i];
+      if (bulkSummary) bulkSummary.textContent = `⏳ Проверка ${i + 1} / ${jarFiles.length}: ${file.name}`;
+      try {
+        const buf = await file.arrayBuffer();
+        const extracted = await window.JarReader.extract(buf);
+        if (seenBatchFp.has(extracted.fingerprint)) {
+          appendBulkLogRow('skip', 'ДУБЛЬ', file.name, 'одинаковый файл уже в этом списке');
+          continue;
+        }
+        seenBatchFp.add(extracted.fingerprint);
+        const det = window.JarReader.detectBobbyGame(extracted, file.name);
+        if (!det.ok) {
+          failCount++;
+          appendBulkLogRow('fail', 'ПРОПУСК', file.name, det.reason);
+          continue;
+        }
+        candidates.push({ file, buf, extracted, det });
+      } catch (err) {
+        failCount++;
+        appendBulkLogRow('fail', 'ОШИБКА', file.name, err && err.message ? err.message : 'повреждённый архив');
+      }
+    }
+
+    // Build map of already-mounted fingerprints so we never duplicate an existing pack into another DLC slot
+    const mountedFpToId = new Map();
+    for (const pk of window.BobbyVault.getAllPacks()) {
+      if (pk && pk.keyInfo && pk.keyInfo.fingerprint) {
+        mountedFpToId.set(pk.keyInfo.fingerprint, pk.gameId);
+      }
+    }
+
+    const allDlcIds = window.BobbyRegistry.getDlcsFor('b5').map((d) => d.id);
+    const assignedInBatch = new Set();
+    let mountedCount = 0;
+    let alreadyCount = 0;
+
+    async function mountCandidateTo(cand, targetId) {
+      const def = window.BobbyRegistry.getById(targetId);
+      if (!def) {
+        failCount++;
+        appendBulkLogRow('fail', 'ОШИБКА', cand.file.name, `неизвестный слот ${targetId}`);
+        return;
+      }
+      const existing = window.BobbyVault.getPack(targetId);
+      if (existing && existing.keyInfo && existing.keyInfo.fingerprint === cand.extracted.fingerprint) {
+        alreadyCount++;
+        appendBulkLogRow('same', 'УЖЕ ЕСТЬ', `${cand.file.name} → ${def.title}`, 'ключ уже активен');
+        assignedInBatch.add(targetId);
+        return;
+      }
+      if (existing && !overwrite) {
+        alreadyCount++;
+        appendBulkLogRow('skip', 'ЗАНЯТО', `${cand.file.name} → ${def.title}`, 'слот уже заполнен');
+        return;
+      }
+      try {
+        const keyInfo = window.JarReader.verifyBobbyJar(cand.extracted, def);
+        await window.BobbyVault.mountJarPack(def.id, cand.file.name, cand.buf, cand.extracted, keyInfo, remember);
+        window.BobbyMods.emit('onJarChanged', '*', def.id);
+        mountedFpToId.set(keyInfo.fingerprint, def.id);
+        assignedInBatch.add(def.id);
+        mountedCount++;
+        const shortTag = def.isDlc ? `DLC #${def.order}` : `Ч.${def.order}`;
+        const label = (def.isDlc && keyInfo.midletName) ? `${def.title} (${keyInfo.midletName})` : def.title;
+        appendBulkLogRow('ok', shortTag, `${cand.file.name} → ${label}`, `🔑 ${keyInfo.shortKey}`);
+        renderBulkSlotsStatus();
+      } catch (err) {
+        failCount++;
+        appendBulkLogRow('fail', 'ОТКЛОНЁН', cand.file.name, err && err.message ? err.message : 'ошибка проверки');
+      }
+    }
+
+    // Pass 2A: Exact matches first (b1..b4, numbered b5_dlc1..9)
+    const exactCands = candidates.filter((c) => c.det.kind === 'exact');
+    const bc5BaseCands = candidates.filter((c) => c.det.kind === 'bc5_base');
+    const bc5DlcAnyCands = candidates.filter((c) => c.det.kind === 'bc5_dlc_any');
+
+    for (const cand of exactCands) {
+      const existingId = mountedFpToId.get(cand.extracted.fingerprint);
+      if (existingId && existingId !== cand.det.gameId && !overwrite) {
+        alreadyCount++;
+        const exDef = window.BobbyRegistry.getById(existingId);
+        appendBulkLogRow('same', 'УЖЕ ЕСТЬ', cand.file.name, `уже подключён как ${exDef ? exDef.title : existingId}`);
+        continue;
+      }
+      await mountCandidateTo(cand, cand.det.gameId);
+    }
+
+    // Pass 2B: BC5 Base candidates (first goes to 'b5', extra distinct ones fall through to free DLC slots!)
+    // Prefer candidates that have 00.dat for the base 'b5' slot
+    bc5BaseCands.sort((a, b) => (b.det.hasSpecial00 ? 1 : 0) - (a.det.hasSpecial00 ? 1 : 0));
+    for (const cand of bc5BaseCands) {
+      const existingId = mountedFpToId.get(cand.extracted.fingerprint);
+      if (existingId) {
+        alreadyCount++;
+        const exDef = window.BobbyRegistry.getById(existingId);
+        appendBulkLogRow('same', 'УЖЕ ЕСТЬ', `${cand.file.name} → ${exDef ? exDef.title : existingId}`, 'ключ уже активен');
+        assignedInBatch.add(existingId);
+        continue;
+      }
+      const b5Free = !assignedInBatch.has('b5') && (!window.BobbyVault.hasPack('b5') || overwrite);
+      if (b5Free) {
+        await mountCandidateTo(cand, 'b5');
+      } else {
+        bc5DlcAnyCands.push(cand);
+      }
+    }
+
+    // Pass 2C: Unnumbered BC5 DLCs -> fill remaining free DLC slots (b5_dlc1..b5_dlc9)
+    for (const cand of bc5DlcAnyCands) {
+      const existingId = mountedFpToId.get(cand.extracted.fingerprint);
+      if (existingId) {
+        alreadyCount++;
+        const exDef = window.BobbyRegistry.getById(existingId);
+        appendBulkLogRow('same', 'УЖЕ ЕСТЬ', `${cand.file.name} → ${exDef ? exDef.title : existingId}`, 'ключ уже активен');
+        continue;
+      }
+      let freeSlot = allDlcIds.find((id) => !window.BobbyVault.hasPack(id) && !assignedInBatch.has(id));
+      if (!freeSlot && overwrite) {
+        freeSlot = allDlcIds.find((id) => !assignedInBatch.has(id));
+      }
+      if (!freeSlot) {
+        failCount++;
+        appendBulkLogRow('fail', 'НЕТ МЕСТА', cand.file.name, 'все 9 слотов DLC Bobby Carrot 5 уже заняты');
+        continue;
+      }
+      await mountCandidateTo(cand, freeSlot);
+    }
+
+    renderHubCards();
+    renderBulkSlotsStatus();
+    if (!dlcModal.hidden) renderDlcModal(window.BobbyRegistry.getById('b5'));
+    window.BobbyEditor.refreshAssets();
+
+    if (bulkSummary) {
+      const parts = [];
+      parts.push(`✓ Подключено новых: ${mountedCount}`);
+      if (alreadyCount > 0) parts.push(`уже активных: ${alreadyCount}`);
+      if (failCount > 0) parts.push(`пропущено .jar: ${failCount}`);
+      if (skippedNonJar > 0) parts.push(`проигнорировано не-.jar: ${skippedNonJar}`);
+      bulkSummary.className = 'bulk-summary ' + (mountedCount > 0 ? 'ok' : (alreadyCount > 0 ? 'info' : 'warn'));
+      bulkSummary.textContent = parts.join(' · ');
+    }
+    bulkBusy = false;
+  }
+
+  if (btnBulkKeys) btnBulkKeys.addEventListener('click', openBulkKeysModal);
+  if (btnBulkClose) btnBulkClose.addEventListener('click', closeBulkKeysModal);
+  if (bulkKeysModal) bulkKeysModal.addEventListener('click', (e) => { if (e.target === bulkKeysModal) closeBulkKeysModal(); });
+  if (bulkJarFiles) {
+    bulkJarFiles.addEventListener('change', async (e) => {
+      await processBulkJarFiles(e.target.files);
+      e.target.value = '';
+    });
+  }
+  if (bulkJarFolder) {
+    bulkJarFolder.addEventListener('change', async (e) => {
+      await processBulkJarFiles(e.target.files);
+      e.target.value = '';
+    });
+  }
+  if (bulkDropZone) {
+    bulkDropZone.addEventListener('dragover', (e) => { e.preventDefault(); bulkDropZone.classList.add('dragover'); });
+    bulkDropZone.addEventListener('dragleave', () => bulkDropZone.classList.remove('dragover'));
+    bulkDropZone.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      bulkDropZone.classList.remove('dragover');
+      const dropped = await collectFilesFromDataTransfer(e.dataTransfer);
+      await processBulkJarFiles(dropped);
+    });
+  }
+
 
   // ---- Launching Game ----
   // ---- Stage Resolution, Widescreen & Zoom Manager ----
@@ -866,6 +1173,7 @@
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape') {
       if (!jarModal.hidden) { closeJarModal(); return; }
+      if (bulkKeysModal && !bulkKeysModal.hidden) { closeBulkKeysModal(); return; }
       if (!jsonModal.hidden) { jsonModal.hidden = true; return; }
       if (!dlcModal.hidden) { dlcModal.hidden = true; return; }
       if (!modsModal.hidden) { modsModal.hidden = true; return; }
@@ -878,7 +1186,7 @@
         return;
       }
     }
-    if (!viewPlay.hidden && activeGame && jarModal.hidden && legalModal.hidden && editionModal.hidden && !(window.BobbyProfileMod && window.BobbyProfileMod.isAnyModalOpen()) && jsonModal.hidden && dlcModal.hidden && modsModal.hidden && viewEditor.hidden) {
+    if (!viewPlay.hidden && activeGame && jarModal.hidden && (!bulkKeysModal || bulkKeysModal.hidden) && legalModal.hidden && editionModal.hidden && !(window.BobbyProfileMod && window.BobbyProfileMod.isAnyModalOpen()) && jsonModal.hidden && dlcModal.hidden && modsModal.hidden && viewEditor.hidden) {
       if (window.BobbyReplays && window.BobbyReplays.isPlaying(activeGame)) {
         if (e.code === 'Space' && !e.repeat) { e.preventDefault(); window.BobbyReplays.togglePause(); return; }
         if (e.code === 'KeyR' && !e.repeat) { e.preventDefault(); window.BobbyReplays.restartPlayback(); return; }

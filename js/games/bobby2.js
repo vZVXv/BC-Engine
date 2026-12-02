@@ -42,7 +42,7 @@ window.Bobby2Engine = (function () {
     "Controls:\nMove Bobby with WASD or Arrow keys.\nPress Space or 5 for level overview.\nPress R to quickly restart the level.\nUse Q/Enter for Left softkey and E/Esc for Right softkey.";
 
   const CREDITS_TEXT =
-    "Bobby Carrot 2: Winterland v1.0.0 (c) FDG\nWeb: www.fdgsoft.de, Email: support@fdgsoft.de\n\nGraphics: www.shinen.com\nMusic & SFX: Thomas Polaschek\nProgramming: Bernhard Prischl\n\nBC Engine v5.24 Edition";
+    "Bobby Carrot 2: Winterland v1.0.0 (c) FDG\nWeb: www.fdgsoft.de, Email: support@fdgsoft.de\n\nGraphics: www.shinen.com\nMusic & SFX: Thomas Polaschek\nProgramming: Bernhard Prischl\n\nBC Engine v5.27 Edition";
 
   class Bobby2Instance {
     constructor(canvas, pack, options = {}) {
